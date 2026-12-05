@@ -1,0 +1,44 @@
+{% extends 'auth_base.html' %}
+{% block title %}Sign In — HeaLU{% endblock %}
+{% block auth_content %}
+  <h2 style="margin:0 0 6px;font-size:22px;">Welcome back</h2>
+  <p style="margin:0 0 22px;color:var(--text-secondary);font-size:13px;">Sign in to access your HeaLU smart monitoring workspace.</p>
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="flash-msg error mb-16">{{ form.non_field_errors|striptags }}</div>
+    {% endif %}
+
+    <div class="form-group">
+      <label class="form-label" for="{{ form.username.id_for_label }}">Username</label>
+      {{ form.username }}
+      {% if form.username.errors %}<div style="color:#f87171;font-size:12px;margin-top:4px;">{{ form.username.errors|striptags }}</div>{% endif %}
+    </div>
+
+    <div class="form-group">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <label class="form-label" for="{{ form.password.id_for_label }}">Password</label>
+        <a href="{% url 'accounts:forgot_password' %}" style="font-size:12px;">Forgot password?</a>
+      </div>
+      {{ form.password }}
+      {% if form.password.errors %}<div style="color:#f87171;font-size:12px;margin-top:4px;">{{ form.password.errors|striptags }}</div>{% endif %}
+    </div>
+
+    <button type="submit" class="btn btn-primary" style="width:100%;margin-top:6px;">
+      <i data-lucide="log-in"></i> Sign In to HeaLU
+    </button>
+  </form>
+
+  <div class="card mt-16" style="padding:12px 14px;background:rgba(6,182,212,0.07);border-color:rgba(6,182,212,0.22);">
+    <div style="font-size:11.5px;font-weight:700;color:var(--accent-cyan);margin-bottom:6px;">DEMO PROTOTYPE CREDENTIALS</div>
+    <div style="font-size:12px;color:var(--text-secondary);display:grid;gap:4px;">
+      <div><strong>Patient + Caregiver:</strong> <code class="mono">arjun</code> / <code class="mono">healu2026</code></div>
+      <div><strong>Caregiver Portal:</strong> <code class="mono">priya</code> / <code class="mono">healu2026</code></div>
+    </div>
+  </div>
+
+  <p style="margin:18px 0 0;text-align:center;font-size:13px;color:var(--text-secondary);">
+    New to HeaLU? <a href="{% url 'accounts:register' %}" style="font-weight:600;">Create an account</a>
+  </p>
+{% endblock %}

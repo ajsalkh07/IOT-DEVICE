@@ -1,0 +1,72 @@
+<aside id="healu-sidebar" class="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-mark">
+      <i data-lucide="heart-pulse" style="width:20px;height:20px;"></i>
+    </div>
+    <div>
+      <div class="brand-title">HeaLU</div>
+      <div class="brand-tagline">Stay Connected. Stay Protected.</div>
+    </div>
+  </div>
+
+  <nav class="sidebar-nav" aria-label="Primary Navigation">
+    <div class="nav-section-label">Monitoring</div>
+    <a href="{% url 'monitoring:dashboard' %}" class="nav-link {% if request.resolver_match.url_name == 'dashboard' and request.resolver_match.app_name == 'monitoring' %}active{% endif %}">
+      <i data-lucide="layout-dashboard"></i>
+      <span>Dashboard</span>
+    </a>
+    <a href="{% url 'monitoring:live_monitoring' %}" class="nav-link {% if request.resolver_match.url_name == 'live_monitoring' %}active{% endif %}">
+      <i data-lucide="activity"></i>
+      <span>Live Monitoring</span>
+    </a>
+    <a href="{% url 'monitoring:health_analysis' %}" class="nav-link {% if request.resolver_match.url_name == 'health_analysis' %}active{% endif %}">
+      <i data-lucide="line-chart"></i>
+      <span>Health Analysis</span>
+    </a>
+    <a href="{% url 'monitoring:ai_insights' %}" class="nav-link {% if request.resolver_match.url_name == 'ai_insights' %}active{% endif %}">
+      <i data-lucide="sparkles"></i>
+      <span>AI Insights</span>
+    </a>
+
+    <div class="nav-section-label">Safety & Network</div>
+    <a href="{% url 'alerts:emergency' %}" class="nav-link {% if request.resolver_match.url_name == 'emergency' %}active{% endif %}">
+      <i data-lucide="siren"></i>
+      <span>Emergency Alerts</span>
+      {% if active_emergency_count > 0 %}
+        <span class="nav-badge critical">{{ active_emergency_count }}</span>
+      {% endif %}
+    </a>
+    <a href="{% url 'caregiver:dashboard' %}" class="nav-link {% if request.resolver_match.app_name == 'caregiver' %}active{% endif %}">
+      <i data-lucide="users"></i>
+      <span>Caregiver</span>
+      {% if caregiver_patients_count > 0 %}
+        <span class="nav-badge">{{ caregiver_patients_count }}</span>
+      {% endif %}
+    </a>
+    <a href="{% url 'monitoring:devices' %}" class="nav-link {% if request.resolver_match.url_name == 'devices' %}active{% endif %}">
+      <i data-lucide="cpu"></i>
+      <span>Device Management</span>
+    </a>
+
+    <div class="nav-section-label">System</div>
+    <a href="{% url 'alerts:notifications' %}" class="nav-link {% if request.resolver_match.url_name == 'notifications' %}active{% endif %}">
+      <i data-lucide="bell"></i>
+      <span>Notifications</span>
+      {% if unread_notifications_count > 0 %}
+        <span class="nav-badge">{{ unread_notifications_count }}</span>
+      {% endif %}
+    </a>
+    <a href="{% url 'accounts:settings' %}" class="nav-link {% if request.resolver_match.url_name == 'settings' %}active{% endif %}">
+      <i data-lucide="settings"></i>
+      <span>Settings</span>
+    </a>
+  </nav>
+
+  <div class="sidebar-footer">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+      <span>IoT Prototype Mode</span>
+      <span class="badge badge-sim" style="font-size:10px;padding:2px 6px;">SIMULATED</span>
+    </div>
+    <div>ESP32 &amp; BLE Ready Architecture</div>
+  </div>
+</aside>

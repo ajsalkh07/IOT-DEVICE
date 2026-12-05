@@ -1,0 +1,138 @@
+{% extends 'base.html' %}
+{% block title %}{{ patient.get_full_name|default:patient.username }} — Caregiver View{% endblock %}
+{% block page_title %}Monitored Individual Detail{% endblock %}
+
+{% block content %}
+<div class="card card-accent mb-16">
+  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+    <div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <h1 style="margin:0;font-size:20px;">{{ patient.get_full_name|default:patient.username }}</h1>
+        <span class="badge badge-info">{{ link.relationship_label }}</span>
+        <span class="badge badge-muted">{{ link.get_access_level_display }}</span>
+      </div>
+      <p style="margin:4px 0 0;font-size:12.5px;color:var(--text-secondary);">
+        Blood Group: {{ patient_profile.blood_group|default:"--" }} &bull; Conditions: {{ patient_profile.medical_conditions|default:"None listed" }}
+      </p>
+    </div>
+    <a href="{% url 'caregiver:dashboard' %}" class="btn btn-sm btn-secondary">← Back to Caregiver Portal</a>
+  </div>
+</div>
+
+{% if latest_reading %}
+  <div class="grid-4 mb-16">
+    <div class="card vital-card">
+      <div class="vital-label">Latest Heart Rate</div>
+      <div class="vital-value mono mt-12">{{ latest_reading.heart_rate }}<span class="vital-unit">BPM</span></div>
+    </div>
+    <div class="card vital-card">
+      <div class="vital-label">Latest SpO2</div>
+      <div class="vital-value mono mt-12">{{ latest_reading.spo2|floatformat:1 }}<span class="vital-unit">%</span></div>
+    </div>
+    <div class="card vital-card">
+      <div class="vital-label">Body Temperature</div>
+      <div class="vital-value mono mt-12">{{ latest_reading.body_temperature|floatformat:1 }}<span class="vital-unit">°C</span></div>
+    </div>
+    <div class="card vital-card">
+      <div class="vital-label">Blood Pressure</div>
+      <div class="vital-value mono mt-12">{{ latest_reading.systolic_bp }}/{{ latest_reading.diastolic_bp }}<span class="vital-unit">mmHg</span></div>
+    </div>
+  </div>
+
+  <div class="card mb-16">
+    <div class="card-header"><h2 class="card-title"><i data-lucide="trending-up" style="color:var(--accent-cyan);"></i> 7-Day Telemetry Trend</h2></div>
+    <div class="chart-box"><canvas id="caregiverPatientChart"></canvas></div>
+  </div>
+{% endif %}
+
+<div class="grid-2 mb-16">
+  <div class="card">
+    <div class="card-header"><h2 class="card-title"><i data-lucide="cpu" style="color:var(--accent-teal);"></i> Paired IoT Devices</h2></div>
+    {% for d in devices %}
+      <div class="list-item">
+        <div>
+          <div style="font-weight:600;">{{ d.name }} <span class="mono" style="font-size:11.5px;color:var(--text-muted);">({{ d.device_id }})</span></div>
+          <div style="font-size:12px;color:var(--text-secondary);">Battery {{ d.battery_percentage }}% &bull; Sync {{ d.last_sync_at|timesince }} ago</div>
+        </div>
+        <span class="badge {% if d.connection_status == 'connected' %}badge-normal{% else %}badge-warning{% endif %}">{{ d.get_connection_status_display }}</span>
+      </div>
+    {% empty %}
+      <p style="color:var(--text-muted);font-size:13px;">No IoT devices registered.</p>
+    {% endfor %}
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h2 class="card-title"><i data-lucide="file-text" style="color:#60a5fa;"></i> Daily Health Reports</h2></div>
+    {% for rep in reports %}
+      <div class="list-item">
+        <div>
+          <div style="font-weight:600;">{{ rep.report_date|date:"M d, Y" }} &bull; Score <span class="mono">{{ rep.health_score }}/100</span></div>
+          <div style="font-size:12px;color:var(--text-secondary);">{{ rep.summary_text|truncatechars:105 }}</div>
+        </div>
+      </div>
+    {% empty %}
+      <p style="color:var(--text-muted);font-size:13px;">No daily reports available for current access level.</p>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header"><h2 class="card-title"><i data-lucide="siren" style="color:#f87171;"></i> Emergency Event History</h2></div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Event</th>
+          <th>Vitals</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ev in events %}
+          <tr>
+            <td class="mono">{{ ev.triggered_at|date:"Y-m-d H:i" }}</td>
+            <td>{{ ev.title }}</td>
+            <td class="mono">HR {{ ev.heart_rate_at_event|default:"--" }} | SpO2 {{ ev.spo2_at_event|default:"--" }}%</td>
+            <td><span class="badge {% if ev.status == 'active' %}badge-critical{% elif ev.status == 'acknowledged' %}badge-warning{% else %}badge-normal{% endif %}">{{ ev.get_status_display }}</span></td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="4" style="color:var(--text-muted);text-align:center;">No emergency events recorded.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script id="cg-chart-data" type="application/json">{{ chart_json|safe }}</script>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const el = document.getElementById('cg-chart-data');
+    const canvas = document.getElementById('caregiverPatientChart');
+    if (!el || !canvas || !window.Chart) return;
+    const d = JSON.parse(el.textContent);
+    new Chart(canvas, {
+      type: 'line',
+      data: {
+        labels: d.labels,
+        datasets: [
+          { label: 'Heart Rate (BPM)', data: d.hr, borderColor: '#fb7185', tension: 0.3 },
+          { label: 'SpO2 (%)', data: d.spo2, borderColor: '#06b6d4', tension: 0.3 },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { labels: { color: '#94a3b8' } } },
+        scales: {
+          x: { ticks: { color: '#64748b' }, grid: { color: 'rgba(148,163,184,0.08)' } },
+          y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.08)' } },
+        },
+      },
+    });
+  });
+</script>
+{% endblock %}

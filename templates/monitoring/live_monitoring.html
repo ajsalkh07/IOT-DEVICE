@@ -1,0 +1,167 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Live Health Monitoring — HeaLU{% endblock %}
+{% block page_title %}Real-Time Sensor Telemetry{% endblock %}
+
+{% block content %}
+<div class="card card-accent mb-16">
+  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;">
+    <div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <h1 style="margin:0;font-size:20px;">Live Health Monitoring</h1>
+        <span id="live-overall-badge" class="badge badge-normal"><span class="status-dot normal"></span> NORMAL</span>
+        <span class="badge badge-sim">Simulated Sensor Stream</span>
+      </div>
+      <p style="margin:5px 0 0;font-size:12.5px;color:var(--text-secondary);">
+        Modular <code class="mono">SensorDataProvider</code> streaming every 2.5s &bull; Last packet: <span id="live-last-tick" class="mono">--:--:--</span>
+      </p>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <select id="sim-mode-select" class="form-control" style="width:auto;min-width:190px;">
+        <option value="resting">Mode: Normal Resting</option>
+        <option value="exercise">Mode: Active Exercise</option>
+        <option value="abnormal">Mode: Abnormal Spike Demo</option>
+      </select>
+      <button id="inject-sample-btn" type="button" class="btn btn-teal"><i data-lucide="zap"></i> Record Snapshot</button>
+      <button id="toggle-stream-btn" type="button" class="btn btn-primary"><i data-lucide="pause"></i> Pause Stream</button>
+    </div>
+  </div>
+
+  <div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--border-subtle);font-size:12.5px;color:var(--text-secondary);">
+    <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
+      <input id="persist-db-toggle" type="checkbox" checked> Save periodic &amp; abnormal packets to SQLite
+    </label>
+    <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
+      <input id="auto-emergency-toggle" type="checkbox"> Auto-trigger Emergency Alert on Critical vitals
+    </label>
+  </div>
+</div>
+
+<!-- Anomaly Alert Bar (visible when warning/critical) -->
+<div id="live-anomaly-alert" class="emergency-banner" style="display:none;">
+  <div style="display:flex;align-items:center;gap:10px;">
+    <i data-lucide="alert-triangle" style="color:#fbbf24;"></i>
+    <div>
+      <div style="font-weight:700;color:#fde68a;">Abnormal Sensor Reading Identified (Simulated)</div>
+      <div id="live-anomaly-text" style="font-size:12.5px;color:#fecaca;"></div>
+    </div>
+  </div>
+  <button type="button" class="btn btn-sm btn-sos" onclick="window.HeaLU.triggerEmergency('abnormal_hr', true)">Escalate to Emergency</button>
+</div>
+
+<!-- Live Vitals Readouts -->
+<div class="grid-5 mb-16">
+  <div class="card vital-card">
+    <div class="vital-top"><span class="vital-label">Live Heart Rate</span><div class="vital-icon rose"><i data-lucide="heart-pulse"></i></div></div>
+    <div class="vital-value mono"><span id="live-hr-val">{{ latest_reading.heart_rate|default:74 }}</span><span class="vital-unit">BPM</span></div>
+    <div class="vital-meta"><span>Normal: 60–100</span><span class="status-dot normal"></span></div>
+  </div>
+  <div class="card vital-card">
+    <div class="vital-top"><span class="vital-label">Live SpO2</span><div class="vital-icon"><i data-lucide="wind"></i></div></div>
+    <div class="vital-value mono"><span id="live-spo2-val">{% if latest_reading %}{{ latest_reading.spo2|floatformat:1 }}{% else %}98.2{% endif %}</span><span class="vital-unit">%</span></div>
+    <div class="vital-meta"><span>Normal: ≥95%</span><span class="status-dot normal"></span></div>
+  </div>
+  <div class="card vital-card">
+    <div class="vital-top"><span class="vital-label">Body Temp</span><div class="vital-icon amber"><i data-lucide="thermometer"></i></div></div>
+    <div class="vital-value mono"><span id="live-temp-val">{% if latest_reading %}{{ latest_reading.body_temperature|floatformat:1 }}{% else %}36.7{% endif %}</span><span class="vital-unit">°C</span></div>
+    <div class="vital-meta"><span>Normal: 36.1–37.4°C</span><span class="status-dot normal"></span></div>
+  </div>
+  <div class="card vital-card">
+    <div class="vital-top"><span class="vital-label">Blood Pressure</span><div class="vital-icon blue"><i data-lucide="gauge"></i></div></div>
+    <div class="vital-value mono" style="font-size:24px;"><span id="live-bp-val">{% if latest_reading %}{{ latest_reading.systolic_bp }}/{{ latest_reading.diastolic_bp }}{% else %}118/76{% endif %}</span><span class="vital-unit">mmHg</span></div>
+    <div class="vital-meta"><span>Steps: <span id="live-steps-val" class="mono">{{ latest_reading.steps|default:4200 }}</span></span></div>
+  </div>
+  <div class="card vital-card">
+    <div class="vital-top"><span class="vital-label">Device Link</span><div class="vital-icon teal"><i data-lucide="cpu"></i></div></div>
+    <div class="vital-value mono" style="font-size:24px;"><span id="live-battery-val">{{ device.battery_percentage|default:86 }}%</span><span class="vital-unit">Bat</span></div>
+    <div class="vital-meta">
+      <span>{{ device.device_id|default:"HLU-ESP32-SIM" }}</span>
+      <span class="badge badge-normal">Online</span>
+    </div>
+  </div>
+</div>
+
+<!-- Streaming Charts -->
+<div class="grid-2 mb-16">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title"><i data-lucide="activity" style="color:#fb7185;"></i> Live Heart Rate Stream</h2>
+        <p class="card-subtitle">Continuous PPG waveform telemetry (BPM)</p>
+      </div>
+    </div>
+    <div class="chart-box"><canvas id="liveHrChart"></canvas></div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title"><i data-lucide="waves" style="color:var(--accent-cyan);"></i> Live SpO2 &amp; Temperature Stream</h2>
+        <p class="card-subtitle">Dual-axis oxygen saturation (%) &amp; skin temperature (°C)</p>
+      </div>
+    </div>
+    <div class="chart-box"><canvas id="liveSpo2TempChart"></canvas></div>
+  </div>
+</div>
+
+<!-- Sensor Modules & Live Packet Log -->
+<div class="grid-main-split">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title"><i data-lucide="list"></i> Live Telemetry Packet Feed</h2>
+        <p class="card-subtitle">Most recent simulated sensor frames</p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>HR</th>
+            <th>SpO2</th>
+            <th>Temp</th>
+            <th>BP</th>
+            <th>Status</th>
+            <th>Source</th>
+          </tr>
+        </thead>
+        <tbody id="live-packet-log"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title"><i data-lucide="cpu" style="color:var(--accent-teal);"></i> Sensor Hardware Matrix</h2>
+        <p class="card-subtitle">{{ device.name|default:"HeaLU Wearable Node" }}</p>
+      </div>
+      <a href="{% url 'monitoring:devices' %}" class="btn btn-sm btn-secondary">Devices</a>
+    </div>
+    <div class="list-item">
+      <div><div style="font-weight:600;">MAX30102 PPG Sensor</div><div style="font-size:12px;color:var(--text-secondary);">Heart Rate &amp; SpO2 optical array</div></div>
+      <span class="badge badge-normal">Active</span>
+    </div>
+    <div class="list-item">
+      <div><div style="font-weight:600;">MLX90614 Infrared Temp</div><div style="font-size:12px;color:var(--text-secondary);">Non-contact skin thermistor</div></div>
+      <span class="badge badge-normal">Active</span>
+    </div>
+    <div class="list-item">
+      <div><div style="font-weight:600;">MPU6050 6-Axis IMU</div><div style="font-size:12px;color:var(--text-secondary);">Fall impact &amp; activity classifier</div></div>
+      <span class="badge badge-normal">Active</span>
+    </div>
+    <div class="list-item">
+      <div><div style="font-weight:600;">ESP32-S3 Telemetry Link</div><div style="font-size:12px;color:var(--text-secondary);">RSSI {{ device.signal_strength|default:-51 }} dBm &bull; FW {{ device.firmware_version|default:"v2.4.1" }}</div></div>
+      <span class="badge badge-info">Connected</span>
+    </div>
+  </div>
+</div>
+
+<script id="live-monitor-boot" type="application/json">{{ initial_payload_json|safe }}</script>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/live-monitor.js' %}"></script>
+{% endblock %}

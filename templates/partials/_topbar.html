@@ -1,0 +1,63 @@
+<header class="topbar">
+  <div class="topbar-left">
+    <button id="mobile-menu-toggle" class="mobile-menu-btn" type="button" aria-label="Open menu">
+      <i data-lucide="menu" style="width:18px;height:18px;"></i>
+    </button>
+    <div class="topbar-title">{% block page_title %}HeaLU Command Center{% endblock %}</div>
+  </div>
+
+  <div class="topbar-right">
+    {% if primary_device %}
+      <a href="{% url 'monitoring:devices' %}" class="badge {% if primary_device.connection_status == 'connected' %}badge-normal{% else %}badge-warning{% endif %} hide-sm" title="IoT Device Status">
+        <span class="status-dot {% if primary_device.connection_status == 'connected' %}normal{% else %}warning{% endif %}"></span>
+        <span>{{ primary_device.name|truncatechars:18 }}</span>
+        <span class="mono">{{ primary_device.battery_percentage }}%</span>
+      </a>
+    {% endif %}
+
+    <button type="button" class="btn btn-sm btn-sos" onclick="window.HeaLU.triggerEmergency('manual_sos', false)" title="Trigger Emergency SOS">
+      <i data-lucide="alert-octagon"></i>
+      <span class="hide-sm">SOS</span>
+    </button>
+
+    <div class="dropdown-wrap">
+      <button id="notif-dropdown-btn" class="icon-btn" type="button" aria-label="Notifications">
+        <i data-lucide="bell" style="width:18px;height:18px;"></i>
+        {% if unread_notifications_count > 0 %}
+          <span class="count-dot">{{ unread_notifications_count }}</span>
+        {% endif %}
+      </button>
+
+      <div id="notif-dropdown-panel" class="dropdown-panel">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:4px 6px 8px;border-bottom:1px solid var(--border-subtle);">
+          <span style="font-weight:700;font-size:13px;">Notifications</span>
+          <a href="{% url 'alerts:notifications' %}" style="font-size:12px;">View all</a>
+        </div>
+        <div style="max-height:260px;overflow-y:auto;">
+          {% for n in recent_notifications %}
+            <div style="padding:8px 6px;border-bottom:1px solid rgba(148,163,184,0.08);">
+              <div style="display:flex;justify-content:space-between;gap:6px;">
+                <span style="font-size:12.5px;font-weight:600;color:var(--text-primary);">{{ n.title|truncatechars:38 }}</span>
+                {% if not n.is_read %}<span class="status-dot warning"></span>{% endif %}
+              </div>
+              <div style="font-size:11.5px;color:var(--text-secondary);margin-top:2px;">{{ n.message|truncatechars:72 }}</div>
+              <div style="font-size:10.5px;color:var(--text-muted);margin-top:3px;">{{ n.created_at|timesince }} ago</div>
+            </div>
+          {% empty %}
+            <div style="padding:18px 8px;text-align:center;color:var(--text-muted);font-size:12.5px;">No notifications yet.</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <a href="{% url 'accounts:settings' %}" style="display:flex;align-items:center;gap:9px;padding:4px 10px 4px 5px;border-radius:10px;border:1px solid var(--border-subtle);background:rgba(15,23,42,0.6);color:var(--text-primary);">
+      <div style="width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,var(--accent-cyan),var(--accent-teal));color:#03121d;font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center;">
+        {{ request.user.profile.initials|default:"HL" }}
+      </div>
+      <div class="hide-sm" style="line-height:1.2;">
+        <div style="font-size:12.5px;font-weight:600;">{{ request.user.get_full_name|default:request.user.username }}</div>
+        <div style="font-size:10.5px;color:var(--text-secondary);">{{ request.user.profile.get_role_display }}</div>
+      </div>
+    </a>
+  </div>
+</header>

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="{{ healu_theme|default:'navy' }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% block title %}HeaLU — Smart Health Monitoring{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  {% load static %}
+  <link rel="stylesheet" href="{% static 'css/healu.css' %}">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  <div class="app-shell">
+    {% include 'partials/_sidebar.html' %}
+    <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+    <div class="main-wrapper">
+      {% include 'partials/_topbar.html' %}
+
+      <main class="page-content">
+        {% if messages %}
+          <div class="flash-stack">
+            {% for msg in messages %}
+              <div class="flash-msg {{ msg.tags }}">
+                <span>{{ msg }}</span>
+                <button type="button" class="btn btn-sm btn-secondary" onclick="this.parentElement.remove()" style="padding:2px 8px;">×</button>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+
+        {% if active_emergency_count > 0 %}
+          <div class="emergency-banner">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <i data-lucide="siren" style="color:#f87171;width:22px;height:22px;flex-shrink:0;"></i>
+              <div>
+                <div style="font-weight:700;color:#fecaca;">
+                  {{ active_emergency_count }} Active Emergency Alert{{ active_emergency_count|pluralize }}
+                </div>
+                <div style="font-size:12.5px;color:#fca5a5;">
+                  {{ active_emergencies.0.title }} — triggered {{ active_emergencies.0.triggered_at|timesince }} ago
+                </div>
+              </div>
+            </div>
+            <a href="{% url 'alerts:emergency' %}" class="btn btn-sm btn-sos">Review Emergency</a>
+          </div>
+        {% endif %}
+
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  {% include 'partials/_emergency_modal.html' %}
+  <script src="{% static 'js/healu-core.js' %}"></script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

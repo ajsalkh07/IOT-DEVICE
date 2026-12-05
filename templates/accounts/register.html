@@ -1,0 +1,71 @@
+{% extends 'auth_base.html' %}
+{% block title %}Create Account — HeaLU{% endblock %}
+{% block auth_content %}
+  <h2 style="margin:0 0 6px;font-size:22px;">Create HeaLU Account</h2>
+  <p style="margin:0 0 18px;color:var(--text-secondary);font-size:13px;">Register as a monitored individual, caregiver, or both.</p>
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="flash-msg error mb-16">{{ form.non_field_errors|striptags }}</div>
+    {% endif %}
+
+    <div class="grid-2">
+      <div class="form-group">
+        <label class="form-label">First Name</label>
+        {{ form.first_name }}
+        {% if form.first_name.errors %}<div style="color:#f87171;font-size:11.5px;">{{ form.first_name.errors|striptags }}</div>{% endif %}
+      </div>
+      <div class="form-group">
+        <label class="form-label">Last Name</label>
+        {{ form.last_name }}
+        {% if form.last_name.errors %}<div style="color:#f87171;font-size:11.5px;">{{ form.last_name.errors|striptags }}</div>{% endif %}
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="form-group">
+        <label class="form-label">Username</label>
+        {{ form.username }}
+        {% if form.username.errors %}<div style="color:#f87171;font-size:11.5px;">{{ form.username.errors|striptags }}</div>{% endif %}
+      </div>
+      <div class="form-group">
+        <label class="form-label">Email Address</label>
+        {{ form.email }}
+        {% if form.email.errors %}<div style="color:#f87171;font-size:11.5px;">{{ form.email.errors|striptags }}</div>{% endif %}
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="form-group">
+        <label class="form-label">Account Role</label>
+        {{ form.role }}
+      </div>
+      <div class="form-group">
+        <label class="form-label">Phone (Optional)</label>
+        {{ form.phone }}
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        {{ form.password1 }}
+        {% if form.password1.errors %}<div style="color:#f87171;font-size:11.5px;">{{ form.password1.errors|striptags }}</div>{% endif %}
+      </div>
+      <div class="form-group">
+        <label class="form-label">Confirm Password</label>
+        {{ form.password2 }}
+        {% if form.password2.errors %}<div style="color:#f87171;font-size:11.5px;">{{ form.password2.errors|striptags }}</div>{% endif %}
+      </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary" style="width:100%;margin-top:4px;">
+      <i data-lucide="user-plus"></i> Register &amp; Pair Starter Device
+    </button>
+  </form>
+
+  <p style="margin:16px 0 0;text-align:center;font-size:13px;color:var(--text-secondary);">
+    Already have an account? <a href="{% url 'accounts:login' %}" style="font-weight:600;">Sign in</a>
+  </p>
+{% endblock %}

@@ -1,0 +1,169 @@
+{% extends 'base.html' %}
+{% block title %}Emergency Alerts — HeaLU{% endblock %}
+{% block page_title %}Emergency Detection &amp; Response Center{% endblock %}
+
+{% block content %}
+<div class="card card-accent mb-16">
+  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;">
+    <div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <h1 style="margin:0;font-size:20px;">Emergency Detection System</h1>
+        <span class="badge badge-sim">Prototype Simulation Lab</span>
+      </div>
+      <p style="margin:5px 0 0;font-size:12.5px;color:var(--text-secondary);">
+        Simulate IoT emergencies or trigger a Manual SOS. Every event is saved in SQLite, displays notified contacts, and dispatches caregiver alerts.
+      </p>
+    </div>
+
+    <button type="button" class="btn btn-sos" onclick="window.HeaLU.triggerEmergency('manual_sos', false)">
+      <i data-lucide="alert-octagon"></i> Trigger Manual SOS
+    </button>
+  </div>
+</div>
+
+<!-- Simulation Control Panel -->
+<div class="card mb-16">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title"><i data-lucide="zap" style="color:#fbbf24;"></i> Simulate IoT Emergency Events</h2>
+      <p class="card-subtitle">All alerts generated below are tagged <span class="badge badge-sim" style="font-size:10px;">SIMULATED</span> to distinguish from manual SOS</p>
+    </div>
+  </div>
+  <div class="grid-5">
+    <button type="button" class="btn btn-danger" onclick="window.HeaLU.triggerEmergency('fall_detected', true)">
+      <i data-lucide="person-standing"></i> Fall Detected
+    </button>
+    <button type="button" class="btn btn-danger" onclick="window.HeaLU.triggerEmergency('fainting', true)">
+      <i data-lucide="activity"></i> Fainting / Stillness
+    </button>
+    <button type="button" class="btn btn-danger" onclick="window.HeaLU.triggerEmergency('abnormal_hr', true)">
+      <i data-lucide="heart-pulse"></i> Abnormal HR (142)
+    </button>
+    <button type="button" class="btn btn-danger" onclick="window.HeaLU.triggerEmergency('low_spo2', true)">
+      <i data-lucide="wind"></i> Low SpO2 (88.5%)
+    </button>
+    <button type="button" class="btn btn-secondary" style="border-color:rgba(245,158,11,0.4);color:#fbbf24;" onclick="window.HeaLU.triggerEmergency('high_temp', true)">
+      <i data-lucide="thermometer"></i> High Temp (39.2°C)
+    </button>
+  </div>
+</div>
+
+<!-- Contacts & Caregivers Ready for Dispatch -->
+<div class="grid-2 mb-16">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title"><i data-lucide="phone-call" style="color:var(--accent-cyan);"></i> Registered Emergency Contacts</h2>
+        <p class="card-subtitle">Displayed and logged automatically during an emergency</p>
+      </div>
+      <a href="{% url 'accounts:settings' %}?tab=contacts" class="btn btn-sm btn-secondary">Manage Contacts</a>
+    </div>
+    {% for c in contacts %}
+      <div class="list-item">
+        <div>
+          <div style="font-weight:600;">{{ c.name }} {% if c.is_primary %}<span class="badge badge-info">Primary</span>{% endif %}</div>
+          <div style="font-size:12px;color:var(--text-secondary);">{{ c.relationship }} &bull; <span class="mono">{{ c.phone }}</span></div>
+        </div>
+        <span class="badge {% if c.notify_on_emergency %}badge-normal{% else %}badge-muted{% endif %}">
+          {% if c.notify_on_emergency %}Auto-Alert On{% else %}Paused{% endif %}
+        </span>
+      </div>
+    {% empty %}
+      <p style="color:var(--text-muted);font-size:13px;">No emergency contacts added yet. Add one in Settings.</p>
+    {% endfor %}
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title"><i data-lucide="users" style="color:var(--accent-teal);"></i> Linked Caregivers Notified</h2>
+        <p class="card-subtitle">Authorized family &amp; clinical caregivers receiving instant alerts</p>
+      </div>
+      <a href="{% url 'caregiver:dashboard' %}" class="btn btn-sm btn-secondary">Caregiver Portal</a>
+    </div>
+    {% for cg in caregivers %}
+      <div class="list-item">
+        <div>
+          <div style="font-weight:600;">{{ cg.caregiver.get_full_name|default:cg.caregiver.username }}</div>
+          <div style="font-size:12px;color:var(--text-secondary);">{{ cg.relationship_label }} &bull; {{ cg.get_access_level_display }}</div>
+        </div>
+        <span class="badge badge-normal">Active Link</span>
+      </div>
+    {% empty %}
+      <p style="color:var(--text-muted);font-size:13px;">No caregivers linked to your profile yet.</p>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- Emergency Event History -->
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title"><i data-lucide="history"></i> Emergency Event History</h2>
+      <p class="card-subtitle">Complete audit log of active, acknowledged, and resolved alerts</p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Triggered</th>
+          <th>Event</th>
+          <th>Vitals</th>
+          <th>Origin</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ev in event_history %}
+          <tr>
+            <td class="mono">{{ ev.triggered_at|date:"Y-m-d H:i" }}</td>
+            <td>
+              <div style="font-weight:600;">{{ ev.title }}</div>
+              <div style="font-size:12px;color:var(--text-secondary);">{{ ev.description|truncatechars:85 }}</div>
+            </td>
+            <td class="mono" style="font-size:12px;">
+              HR {{ ev.heart_rate_at_event|default:"--" }} | SpO2 {{ ev.spo2_at_event|default:"--" }}% | {{ ev.temp_at_event|default:"--" }}°C
+            </td>
+            <td>
+              {% if ev.is_simulated %}
+                <span class="badge badge-sim">Simulated</span>
+              {% else %}
+                <span class="badge badge-critical">Manual SOS</span>
+              {% endif %}
+            </td>
+            <td>
+              <span class="badge {% if ev.status == 'active' %}badge-critical{% elif ev.status == 'acknowledged' %}badge-warning{% else %}badge-normal{% endif %}">
+                {{ ev.get_status_display }}
+              </span>
+            </td>
+            <td>
+              <div style="display:flex;gap:6px;">
+                {% if ev.status == 'active' %}
+                  <form method="post" action="{% url 'alerts:update_status' ev.pk %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="status" value="acknowledged">
+                    <button type="submit" class="btn btn-sm btn-secondary">Acknowledge</button>
+                  </form>
+                {% endif %}
+                {% if ev.status != 'resolved' %}
+                  <form method="post" action="{% url 'alerts:update_status' ev.pk %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="status" value="resolved">
+                    <button type="submit" class="btn btn-sm btn-teal">Resolve</button>
+                  </form>
+                {% else %}
+                  <span style="font-size:12px;color:var(--text-muted);">Closed</span>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:24px;">No emergency events logged yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

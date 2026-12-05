@@ -1,0 +1,301 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Dashboard — HeaLU{% endblock %}
+{% block page_title %}Health Monitoring Overview{% endblock %}
+
+{% block content %}
+<!-- Welcome & Status Hero Bar -->
+<div class="card card-accent mb-16">
+  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;">
+    <div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <h1 style="margin:0;font-size:21px;font-weight:700;">
+          Welcome back, {{ request.user.first_name|default:request.user.username }}
+        </h1>
+        {% if overall_status == 'normal' %}
+          <span class="badge badge-normal"><span class="status-dot normal"></span> Monitoring Normal</span>
+        {% elif overall_status == 'warning' %}
+          <span class="badge badge-warning"><span class="status-dot warning"></span> Attention Recommended</span>
+        {% else %}
+          <span class="badge badge-critical"><span class="status-dot critical"></span> Critical Alert Active</span>
+        {% endif %}
+        <span class="badge badge-sim">Simulated Sensor Feed</span>
+      </div>
+      <p style="margin:6px 0 0;font-size:13px;color:var(--text-secondary);">
+        Continuous IoT telemetry overview &bull; <span id="healu-live-date" class="mono"></span> &bull; <span id="healu-live-clock" class="mono" style="color:var(--accent-cyan);"></span>
+      </p>
+    </div>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <a href="{% url 'monitoring:live_monitoring' %}" class="btn btn-primary">
+        <i data-lucide="activity"></i> Open Live Monitor
+      </a>
+      <a href="{% url 'monitoring:download_pdf' %}?period=7d" class="btn btn-secondary">
+        <i data-lucide="file-down"></i> Export PDF Report
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- Core Vitals Grid -->
+<div class="grid-5 mb-16">
+  <div class="card vital-card">
+    <div class="vital-top">
+      <span class="vital-label">Heart Rate</span>
+      <div class="vital-icon rose"><i data-lucide="heart-pulse"></i></div>
+    </div>
+    <div class="vital-value mono">
+      {{ latest_reading.heart_rate|default:"--" }}<span class="vital-unit">BPM</span>
+    </div>
+    <div class="vital-meta">
+      <span>Range: 60–100 BPM</span>
+      <span class="badge badge-{{ latest_reading.status|default:'normal' }}">{{ latest_reading.get_status_display|default:"Normal" }}</span>
+    </div>
+  </div>
+
+  <div class="card vital-card">
+    <div class="vital-top">
+      <span class="vital-label">Blood Oxygen</span>
+      <div class="vital-icon"><i data-lucide="wind"></i></div>
+    </div>
+    <div class="vital-value mono">
+      {% if latest_reading %}{{ latest_reading.spo2|floatformat:1 }}{% else %}--{% endif %}<span class="vital-unit">%</span>
+    </div>
+    <div class="vital-meta">
+      <span>SpO2 Optical PPG</span>
+      <span class="badge badge-normal">Optimal ≥95%</span>
+    </div>
+  </div>
+
+  <div class="card vital-card">
+    <div class="vital-top">
+      <span class="vital-label">Body Temp</span>
+      <div class="vital-icon amber"><i data-lucide="thermometer"></i></div>
+    </div>
+    <div class="vital-value mono">
+      {% if latest_reading %}{{ latest_reading.body_temperature|floatformat:1 }}{% else %}--{% endif %}<span class="vital-unit">°C</span>
+    </div>
+    <div class="vital-meta">
+      <span>Skin IR Sensor</span>
+      <span>Avg {{ daily_summary.avg_temp }}°C</span>
+    </div>
+  </div>
+
+  <div class="card vital-card">
+    <div class="vital-top">
+      <span class="vital-label">Blood Pressure</span>
+      <div class="vital-icon blue"><i data-lucide="gauge"></i></div>
+    </div>
+    <div class="vital-value mono" style="font-size:24px;">
+      {% if latest_reading %}{{ latest_reading.systolic_bp }}/{{ latest_reading.diastolic_bp }}{% else %}--/--{% endif %}<span class="vital-unit">mmHg</span>
+    </div>
+    <div class="vital-meta">
+      <span>Estimated Cuff/PPG</span>
+      <span>Activity: {{ latest_reading.get_activity_status_display|default:"Resting" }}</span>
+    </div>
+  </div>
+
+  <div class="card vital-card">
+    <div class="vital-top">
+      <span class="vital-label">IoT Wearable</span>
+      <div class="vital-icon teal"><i data-lucide="watch"></i></div>
+    </div>
+    {% if device %}
+      <div class="vital-value mono" style="font-size:24px;">
+        {{ device.battery_percentage }}<span class="vital-unit">% Battery</span>
+      </div>
+      <div class="vital-meta">
+        <span class="badge {% if device.connection_status == 'connected' %}badge-normal{% else %}badge-warning{% endif %}">
+          {{ device.get_connection_status_display }}
+        </span>
+        <span>Sync {{ device.last_sync_at|timesince }} ago</span>
+      </div>
+    {% else %}
+      <div class="vital-value" style="font-size:18px;">No Device</div>
+      <div class="vital-meta">
+        <a href="{% url 'monitoring:devices' %}">Pair a device →</a>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Chart + Daily Summary & Alerts -->
+<div class="grid-main-split mb-16">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title"><i data-lucide="trending-up" style="color:var(--accent-cyan);"></i> Real-Time Telemetry Trend</h2>
+        <p class="card-subtitle">Recent heart rate (BPM) &amp; SpO2 (%) across latest sensor packets</p>
+      </div>
+      <a href="{% url 'monitoring:health_analysis' %}" class="btn btn-sm btn-secondary">Full Analysis</a>
+    </div>
+    <div class="chart-box">
+      <canvas id="dashboardVitalsChart"></canvas>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title"><i data-lucide="clipboard-check" style="color:var(--accent-teal);"></i> Daily Health Summary</h2>
+        <p class="card-subtitle">Aggregated today’s telemetry metrics</p>
+      </div>
+      <a href="{% url 'monitoring:ai_insights' %}" class="btn btn-sm btn-teal">AI Insights</a>
+    </div>
+
+    <div class="grid-2" style="gap:10px;">
+      <div class="card" style="padding:12px;background:rgba(15,23,42,0.5);">
+        <div style="font-size:11.5px;color:var(--text-secondary);">Avg Heart Rate</div>
+        <div class="mono" style="font-size:19px;font-weight:700;margin-top:2px;">{{ daily_summary.avg_hr }} BPM</div>
+        <div style="font-size:11px;color:var(--text-muted);">Min {{ daily_summary.min_hr }} / Max {{ daily_summary.max_hr }}</div>
+      </div>
+      <div class="card" style="padding:12px;background:rgba(15,23,42,0.5);">
+        <div style="font-size:11.5px;color:var(--text-secondary);">Avg SpO2</div>
+        <div class="mono" style="font-size:19px;font-weight:700;margin-top:2px;">{{ daily_summary.avg_spo2 }}%</div>
+        <div style="font-size:11px;color:var(--text-muted);">Today’s mean saturation</div>
+      </div>
+      <div class="card" style="padding:12px;background:rgba(15,23,42,0.5);">
+        <div style="font-size:11.5px;color:var(--text-secondary);">Daily Steps</div>
+        <div class="mono" style="font-size:19px;font-weight:700;margin-top:2px;">{{ daily_summary.total_steps }}</div>
+        <div style="font-size:11px;color:var(--text-muted);">Activity: {{ latest_reading.get_activity_status_display|default:"Resting" }}</div>
+      </div>
+      <div class="card" style="padding:12px;background:rgba(15,23,42,0.5);">
+        <div style="font-size:11.5px;color:var(--text-secondary);">Abnormal Packets</div>
+        <div class="mono" style="font-size:19px;font-weight:700;margin-top:2px;">{{ daily_summary.abnormal_count }}</div>
+        <div style="font-size:11px;color:var(--text-muted);">From {{ daily_summary.packets_count }} readings today</div>
+      </div>
+    </div>
+
+    <div class="mt-12" style="display:flex;gap:8px;flex-wrap:wrap;">
+      <a href="{% url 'alerts:emergency' %}" class="btn btn-sm btn-danger"><i data-lucide="siren"></i> Simulate Emergency</a>
+      <a href="{% url 'caregiver:dashboard' %}" class="btn btn-sm btn-secondary"><i data-lucide="users"></i> Caregiver View</a>
+      <a href="{% url 'monitoring:devices' %}" class="btn btn-sm btn-secondary"><i data-lucide="cpu"></i> Manage IoT</a>
+    </div>
+  </div>
+</div>
+
+<!-- Recent Emergency Alerts & Recent Health Activity -->
+<div class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title"><i data-lucide="shield-alert" style="color:#f87171;"></i> Recent Emergency Alerts</h2>
+        <p class="card-subtitle">Clearly marked simulated &amp; manual SOS events</p>
+      </div>
+      <a href="{% url 'alerts:emergency' %}" class="btn btn-sm btn-secondary">All Alerts</a>
+    </div>
+    {% for ev in recent_alerts %}
+      <div class="list-item">
+        <div>
+          <div style="font-weight:600;font-size:13.5px;">{{ ev.title }}</div>
+          <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">{{ ev.description|truncatechars:95 }}</div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">{{ ev.triggered_at|date:"M d, H:i" }}</div>
+        </div>
+        <span class="badge {% if ev.status == 'active' %}badge-critical{% elif ev.status == 'acknowledged' %}badge-warning{% else %}badge-normal{% endif %}">
+          {{ ev.get_status_display }}
+        </span>
+      </div>
+    {% empty %}
+      <p style="color:var(--text-muted);font-size:13px;margin:8px 0;">No emergency events recorded.</p>
+    {% endfor %}
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title"><i data-lucide="history" style="color:var(--accent-cyan);"></i> Recent Sensor Activity</h2>
+        <p class="card-subtitle">Latest biometric packets stored in SQLite</p>
+      </div>
+      <a href="{% url 'monitoring:live_monitoring' %}" class="btn btn-sm btn-secondary">Live Stream</a>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>HR</th>
+            <th>SpO2</th>
+            <th>Temp</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in recent_activity %}
+            <tr>
+              <td class="mono">{{ r.recorded_at|date:"H:i" }}</td>
+              <td class="mono">{{ r.heart_rate }} BPM</td>
+              <td class="mono">{{ r.spo2|floatformat:1 }}%</td>
+              <td class="mono">{{ r.body_temperature|floatformat:1 }}°C</td>
+              <td><span class="badge badge-{{ r.status }}">{{ r.get_status_display }}</span></td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="5" style="color:var(--text-muted);">No readings yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const payload = {{ chart_payload_json|safe }};
+    const ctx = document.getElementById('dashboardVitalsChart');
+    if (!ctx || !window.Chart) return;
+
+    new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: payload.labels,
+        datasets: [
+          {
+            label: 'Heart Rate (BPM)',
+            data: payload.heart_rates,
+            borderColor: '#fb7185',
+            backgroundColor: 'rgba(251, 113, 133, 0.14)',
+            tension: 0.35,
+            fill: true,
+            yAxisID: 'y',
+          },
+          {
+            label: 'SpO2 (%)',
+            data: payload.spo2,
+            borderColor: '#06b6d4',
+            backgroundColor: 'rgba(6, 182, 212, 0.10)',
+            tension: 0.35,
+            fill: false,
+            yAxisID: 'y1',
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { labels: { color: '#94a3b8', font: { size: 12 } } },
+        },
+        scales: {
+          x: { ticks: { color: '#64748b' }, grid: { color: 'rgba(148,163,184,0.08)' } },
+          y: {
+            position: 'left',
+            ticks: { color: '#fb7185' },
+            grid: { color: 'rgba(148,163,184,0.08)' },
+            suggestedMin: 50,
+            suggestedMax: 120,
+          },
+          y1: {
+            position: 'right',
+            ticks: { color: '#06b6d4' },
+            grid: { drawOnChartArea: false },
+            suggestedMin: 90,
+            suggestedMax: 100,
+          },
+        },
+      },
+    });
+  });
+</script>
+{% endblock %}

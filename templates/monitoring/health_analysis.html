@@ -1,0 +1,157 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Health Analysis — HeaLU{% endblock %}
+{% block page_title %}Daily &amp; Historical Health Analysis{% endblock %}
+
+{% block content %}
+<!-- Filter & PDF Export Bar -->
+<div class="card card-accent mb-16">
+  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;">
+    <div>
+      <h1 style="margin:0;font-size:20px;">Health Analytics &amp; Reports</h1>
+      <p style="margin:4px 0 0;font-size:12.5px;color:var(--text-secondary);">
+        Viewing period: <strong>{{ period_label }}</strong> ({{ summary.total_readings }} sensor packets)
+      </p>
+    </div>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+      <a href="?period=today" class="btn btn-sm {% if period == 'today' %}btn-primary{% else %}btn-secondary{% endif %}">Today</a>
+      <a href="?period=7d" class="btn btn-sm {% if period == '7d' %}btn-primary{% else %}btn-secondary{% endif %}">7 Days</a>
+      <a href="?period=30d" class="btn btn-sm {% if period == '30d' %}btn-primary{% else %}btn-secondary{% endif %}">30 Days</a>
+
+      <a href="{% url 'monitoring:download_pdf' %}?period={{ period }}&start_date={{ start_date }}&end_date={{ end_date }}" class="btn btn-sm btn-teal">
+        <i data-lucide="file-down"></i> Download PDF Report
+      </a>
+    </div>
+  </div>
+
+  <form method="get" style="display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--border-subtle);">
+    <input type="hidden" name="period" value="custom">
+    <div>
+      <label class="form-label" style="margin-bottom:4px;">Start Date</label>
+      <input type="date" name="start_date" value="{{ start_date }}" class="form-control" style="padding:6px 10px;">
+    </div>
+    <div>
+      <label class="form-label" style="margin-bottom:4px;">End Date</label>
+      <input type="date" name="end_date" value="{{ end_date }}" class="form-control" style="padding:6px 10px;">
+    </div>
+    <button type="submit" class="btn btn-sm btn-secondary"><i data-lucide="filter"></i> Apply Date Range</button>
+  </form>
+</div>
+
+<!-- Summary KPIs -->
+<div class="grid-5 mb-16">
+  <div class="card vital-card">
+    <div class="vital-label">Average Heart Rate</div>
+    <div class="vital-value mono mt-12">{{ summary.avg_hr }}<span class="vital-unit">BPM</span></div>
+    <div class="vital-meta">
+      <span>Min {{ summary.min_hr }} / Max {{ summary.max_hr }}</span>
+      {% if comparison.has_prev %}<span class="mono">{{ comparison.hr_delta|stringformat:"+.1f" }} vs prev</span>{% endif %}
+    </div>
+  </div>
+  <div class="card vital-card">
+    <div class="vital-label">Average SpO2</div>
+    <div class="vital-value mono mt-12">{{ summary.avg_spo2 }}<span class="vital-unit">%</span></div>
+    <div class="vital-meta">
+      <span>Min {{ summary.min_spo2 }}%</span>
+      {% if comparison.has_prev %}<span class="mono">{{ comparison.spo2_delta|stringformat:"+.2f" }}% vs prev</span>{% endif %}
+    </div>
+  </div>
+  <div class="card vital-card">
+    <div class="vital-label">Body Temperature</div>
+    <div class="vital-value mono mt-12">{{ summary.avg_temp }}<span class="vital-unit">°C</span></div>
+    <div class="vital-meta"><span>Peak: {{ summary.max_temp }}°C</span></div>
+  </div>
+  <div class="card vital-card">
+    <div class="vital-label">Activity Steps</div>
+    <div class="vital-value mono mt-12">{{ summary.total_steps }}</div>
+    <div class="vital-meta"><span>Avg BP: {{ summary.avg_bp }}</span></div>
+  </div>
+  <div class="card vital-card">
+    <div class="vital-label">Abnormal Readings</div>
+    <div class="vital-value mono mt-12">{{ summary.abnormal_count }}</div>
+    <div class="vital-meta">
+      <span>Prev period: {{ comparison.prev_abnormal }}</span>
+      <span class="badge {% if summary.abnormal_count > 0 %}badge-warning{% else %}badge-normal{% endif %}">
+        {% if summary.abnormal_count > 0 %}Flagged{% else %}Clean{% endif %}
+      </span>
+    </div>
+  </div>
+</div>
+
+<!-- Charts Row 1 -->
+<div class="grid-2 mb-16">
+  <div class="card">
+    <div class="card-header"><h2 class="card-title"><i data-lucide="heart-pulse" style="color:#fb7185;"></i> Heart Rate Trend</h2></div>
+    <div class="chart-box"><canvas id="hrTrendChart"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-header"><h2 class="card-title"><i data-lucide="wind" style="color:var(--accent-cyan);"></i> SpO2 Saturation Trend</h2></div>
+    <div class="chart-box"><canvas id="spo2TrendChart"></canvas></div>
+  </div>
+</div>
+
+<!-- Charts Row 2 -->
+<div class="grid-3 mb-16">
+  <div class="card">
+    <div class="card-header"><h2 class="card-title"><i data-lucide="thermometer" style="color:#f59e0b;"></i> Temperature Graph</h2></div>
+    <div class="chart-box-sm"><canvas id="tempTrendChart"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-header"><h2 class="card-title"><i data-lucide="footprints" style="color:var(--accent-teal);"></i> Daily Activity Steps</h2></div>
+    <div class="chart-box-sm"><canvas id="activityBarChart"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-header"><h2 class="card-title"><i data-lucide="bar-chart-3" style="color:#60a5fa;"></i> Weekly HR Comparison</h2></div>
+    <div class="chart-box-sm"><canvas id="weeklyComparisonChart"></canvas></div>
+  </div>
+</div>
+
+<!-- Historical Readings Table -->
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title"><i data-lucide="database"></i> Historical Sensor Readings</h2>
+      <p class="card-subtitle">Filtered telemetry archive (showing up to latest 50 packets in selected range)</p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Timestamp</th>
+          <th>Heart Rate</th>
+          <th>SpO2</th>
+          <th>Temp</th>
+          <th>Blood Pressure</th>
+          <th>Activity</th>
+          <th>Status</th>
+          <th>Mode</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in readings|slice:":50" %}
+          <tr>
+            <td class="mono">{{ r.recorded_at|date:"Y-m-d H:i" }}</td>
+            <td class="mono">{{ r.heart_rate }} BPM</td>
+            <td class="mono">{{ r.spo2|floatformat:1 }}%</td>
+            <td class="mono">{{ r.body_temperature|floatformat:1 }}°C</td>
+            <td class="mono">{{ r.systolic_bp }}/{{ r.diastolic_bp }} mmHg</td>
+            <td>{{ r.get_activity_status_display }}</td>
+            <td><span class="badge badge-{{ r.status }}">{{ r.get_status_display }}</span></td>
+            <td>{% if r.is_simulated %}<span class="badge badge-sim">Simulated</span>{% else %}<span class="badge badge-info">ESP32</span>{% endif %}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="8" style="text-align:center;color:var(--text-muted);padding:24px;">No readings recorded for this date range.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script id="analytics-charts-data" type="application/json">{{ charts_json|safe }}</script>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/analytics.js' %}"></script>
+{% endblock %}

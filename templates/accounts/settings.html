@@ -1,0 +1,145 @@
+{% extends 'base.html' %}
+{% block title %}Settings — HeaLU{% endblock %}
+{% block page_title %}Account &amp; System Settings{% endblock %}
+
+{% block content %}
+<div class="card card-accent mb-16">
+  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+    <div>
+      <h1 style="margin:0;font-size:20px;">Profile, Safety &amp; Preferences</h1>
+      <p style="margin:4px 0 0;font-size:12.5px;color:var(--text-secondary);">Manage your personal health profile, emergency contacts, notifications, security, and dark medical theme.</p>
+    </div>
+    <form method="post" action="{% url 'accounts:logout' %}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-sm btn-danger"><i data-lucide="log-out"></i> Sign Out</button>
+    </form>
+  </div>
+
+  <div class="tab-bar mt-16" style="margin-bottom:0;border-bottom:none;padding-bottom:0;">
+    <a href="?tab=profile" class="tab-btn {% if active_tab == 'profile' %}active{% endif %}">Profile &amp; Health Info</a>
+    <a href="?tab=contacts" class="tab-btn {% if active_tab == 'contacts' %}active{% endif %}">Emergency Contacts</a>
+    <a href="?tab=preferences" class="tab-btn {% if active_tab == 'preferences' %}active{% endif %}">Notifications &amp; Theme</a>
+    <a href="?tab=security" class="tab-btn {% if active_tab == 'security' %}active{% endif %}">Security &amp; Password</a>
+  </div>
+</div>
+
+{% if active_tab == 'profile' %}
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title"><i data-lucide="user" style="color:var(--accent-cyan);"></i> Personal &amp; Health Profile</h2>
+        {% if profile.bmi %}<p class="card-subtitle">Calculated BMI: <strong class="mono">{{ profile.bmi }}</strong></p>{% endif %}
+      </div>
+    </div>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="update_profile">
+      <div class="grid-3">
+        <div class="form-group"><label class="form-label">First Name</label>{{ basic_form.first_name }}</div>
+        <div class="form-group"><label class="form-label">Last Name</label>{{ basic_form.last_name }}</div>
+        <div class="form-group"><label class="form-label">Email</label>{{ basic_form.email }}</div>
+      </div>
+      <div class="grid-4">
+        <div class="form-group"><label class="form-label">Account Role</label>{{ profile_form.role }}</div>
+        <div class="form-group"><label class="form-label">Phone</label>{{ profile_form.phone }}</div>
+        <div class="form-group"><label class="form-label">Date of Birth</label>{{ profile_form.date_of_birth }}</div>
+        <div class="form-group"><label class="form-label">Gender</label>{{ profile_form.gender }}</div>
+      </div>
+      <div class="grid-4">
+        <div class="form-group"><label class="form-label">Blood Group</label>{{ profile_form.blood_group }}</div>
+        <div class="form-group"><label class="form-label">Height (cm)</label>{{ profile_form.height_cm }}</div>
+        <div class="form-group"><label class="form-label">Weight (kg)</label>{{ profile_form.weight_kg }}</div>
+        <div class="form-group"><label class="form-label">Resting HR Baseline (BPM)</label>{{ profile_form.resting_hr_baseline }}</div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group"><label class="form-label">Medical Conditions</label>{{ profile_form.medical_conditions }}</div>
+        <div class="form-group"><label class="form-label">Allergies</label>{{ profile_form.allergies }}</div>
+      </div>
+      <button type="submit" class="btn btn-primary"><i data-lucide="save"></i> Save Profile Changes</button>
+    </form>
+  </div>
+
+{% elif active_tab == 'contacts' %}
+  <div class="grid-main-split">
+    <div class="card">
+      <div class="card-header"><h2 class="card-title"><i data-lucide="phone-call" style="color:var(--accent-cyan);"></i> Emergency Contacts</h2></div>
+      {% for c in contacts %}
+        <div class="list-item">
+          <div>
+            <div style="font-weight:700;">{{ c.name }} {% if c.is_primary %}<span class="badge badge-info">Primary</span>{% endif %}</div>
+            <div style="font-size:12.5px;color:var(--text-secondary);">{{ c.relationship }} &bull; <span class="mono">{{ c.phone }}</span> {% if c.email %}&bull; {{ c.email }}{% endif %}</div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            {% if not c.is_primary %}
+              <form method="post" action="{% url 'accounts:primary_contact' c.pk %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-secondary">Set Primary</button>
+              </form>
+            {% endif %}
+            <form method="post" action="{% url 'accounts:delete_contact' c.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sm btn-danger"><i data-lucide="trash-2"></i></button>
+            </form>
+          </div>
+        </div>
+      {% empty %}
+        <p style="color:var(--text-muted);">No emergency contacts configured.</p>
+      {% endfor %}
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h2 class="card-title"><i data-lucide="user-plus" style="color:var(--accent-teal);"></i> Add Emergency Contact</h2></div>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="add_contact">
+        <div class="form-group"><label class="form-label">Full Name</label>{{ contact_form.name }}</div>
+        <div class="form-group"><label class="form-label">Relationship</label>{{ contact_form.relationship }}</div>
+        <div class="form-group"><label class="form-label">Phone Number</label>{{ contact_form.phone }}</div>
+        <div class="form-group"><label class="form-label">Email (Optional)</label>{{ contact_form.email }}</div>
+        <div style="display:flex;gap:16px;margin-bottom:14px;font-size:13px;">
+          <label>{{ contact_form.is_primary }} Primary Contact</label>
+          <label>{{ contact_form.notify_on_emergency }} Notify on Emergency</label>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Add Contact</button>
+      </form>
+    </div>
+  </div>
+
+{% elif active_tab == 'preferences' %}
+  <div class="card" style="max-width:680px;">
+    <div class="card-header"><h2 class="card-title"><i data-lucide="sliders" style="color:var(--accent-cyan);"></i> Notification &amp; Theme Preferences</h2></div>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="update_preferences">
+      <div class="form-group">
+        <label class="form-label">Interface Theme</label>
+        {{ prefs_form.theme_preference }}
+      </div>
+      <div style="display:grid;gap:10px;margin:16px 0;">
+        <label style="display:flex;align-items:center;gap:8px;">{{ prefs_form.notify_emergency }} Emergency &amp; SOS alerts</label>
+        <label style="display:flex;align-items:center;gap:8px;">{{ prefs_form.notify_abnormal }} Abnormal health reading warnings</label>
+        <label style="display:flex;align-items:center;gap:8px;">{{ prefs_form.notify_device }} IoT device disconnection &amp; low battery alerts</label>
+        <label style="display:flex;align-items:center;gap:8px;">{{ prefs_form.notify_daily_report }} Daily health report summaries</label>
+      </div>
+      <button type="submit" class="btn btn-primary">Save Preferences</button>
+    </form>
+  </div>
+
+{% elif active_tab == 'security' %}
+  <div class="card" style="max-width:560px;">
+    <div class="card-header"><h2 class="card-title"><i data-lucide="lock" style="color:var(--accent-cyan);"></i> Account Security &amp; Password</h2></div>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="change_password">
+      {% for field in password_form %}
+        <div class="form-group">
+          <label class="form-label">{{ field.label }}</label>
+          {{ field }}
+          {% if field.errors %}<div style="color:#f87171;font-size:12px;">{{ field.errors|striptags }}</div>{% endif %}
+        </div>
+      {% endfor %}
+      <button type="submit" class="btn btn-primary">Update Password</button>
+    </form>
+  </div>
+{% endif %}
+{% endblock %}

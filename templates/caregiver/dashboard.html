@@ -1,0 +1,158 @@
+{% extends 'base.html' %}
+{% block title %}Caregiver Portal — HeaLU{% endblock %}
+{% block page_title %}Caregiver Remote Monitoring Portal{% endblock %}
+
+{% block content %}
+<div class="card card-accent mb-16">
+  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+    <div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <h1 style="margin:0;font-size:20px;">Caregiver Monitoring Dashboard</h1>
+        <span class="badge badge-info">Role-Based Access Control</span>
+      </div>
+      <p style="margin:4px 0 0;font-size:12.5px;color:var(--text-secondary);">
+        Monitor linked individuals, inspect live vitals, verify IoT connectivity, and respond to emergency alerts.
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- Monitored Individuals Grid -->
+<h2 style="font-size:15px;font-weight:700;margin:0 0 12px;color:var(--text-secondary);">Linked Individuals ({{ monitored_cards|length }})</h2>
+<div class="grid-2 mb-16">
+  {% for item in monitored_cards %}
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;">
+        <div style="display:flex;align-items:center;gap:11px;">
+          <div style="width:42px;height:42px;border-radius:11px;background:linear-gradient(135deg,var(--accent-cyan),var(--accent-blue));color:#041320;font-weight:700;display:flex;align-items:center;justify-content:center;">
+            {{ item.profile.initials|default:"PT" }}
+          </div>
+          <div>
+            <div style="font-weight:700;font-size:15px;">{{ item.patient.get_full_name|default:item.patient.username }}</div>
+            <div style="font-size:12px;color:var(--text-secondary);">{{ item.link.relationship_label }} &bull; {{ item.link.get_access_level_display }}</div>
+          </div>
+        </div>
+        {% if item.active_alerts > 0 %}
+          <span class="badge badge-critical">{{ item.active_alerts }} Active Alert</span>
+        {% else %}
+          <span class="badge badge-normal">Stable</span>
+        {% endif %}
+      </div>
+
+      {% if item.latest_reading %}
+        <div class="grid-3" style="gap:10px;margin-bottom:14px;">
+          <div class="card" style="padding:10px;background:rgba(15,23,42,0.55);">
+            <div style="font-size:11px;color:var(--text-muted);">Heart Rate</div>
+            <div class="mono" style="font-size:18px;font-weight:700;">{{ item.latest_reading.heart_rate }} <span style="font-size:11px;color:var(--text-secondary);">BPM</span></div>
+          </div>
+          <div class="card" style="padding:10px;background:rgba(15,23,42,0.55);">
+            <div style="font-size:11px;color:var(--text-muted);">SpO2</div>
+            <div class="mono" style="font-size:18px;font-weight:700;">{{ item.latest_reading.spo2|floatformat:1 }}<span style="font-size:11px;color:var(--text-secondary);">%</span></div>
+          </div>
+          <div class="card" style="padding:10px;background:rgba(15,23,42,0.55);">
+            <div style="font-size:11px;color:var(--text-muted);">Temperature</div>
+            <div class="mono" style="font-size:18px;font-weight:700;">{{ item.latest_reading.body_temperature|floatformat:1 }}<span style="font-size:11px;color:var(--text-secondary);">°C</span></div>
+          </div>
+        </div>
+      {% else %}
+        <div style="font-size:12.5px;color:var(--text-muted);margin-bottom:12px;">Access restricted to emergency alerts or no readings yet.</div>
+      {% endif %}
+
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding-top:10px;border-top:1px solid var(--border-subtle);">
+        <div style="font-size:12px;color:var(--text-secondary);">
+          {% if item.device %}
+            <span class="status-dot {% if item.device.connection_status == 'connected' %}normal{% else %}warning{% endif %}"></span>
+            {{ item.device.name }} ({{ item.device.battery_percentage }}%)
+          {% else %}
+            No IoT device paired
+          {% endif %}
+        </div>
+        <a href="{% url 'caregiver:patient_detail' item.patient.id %}" class="btn btn-sm btn-primary">Inspect Profile &amp; Reports</a>
+      </div>
+    </div>
+  {% empty %}
+    <div class="card" style="grid-column:1 / -1;">
+      <p style="margin:0;color:var(--text-secondary);">No individuals linked to your caregiver dashboard yet. Use the form below to link a demo account (e.g. <code class="mono">arjun</code> or <code class="mono">ramesh</code>).</p>
+    </div>
+  {% endfor %}
+</div>
+
+<!-- Alerts Feed + Link Individual / Manage Caregivers -->
+<div class="grid-main-split">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title"><i data-lucide="siren" style="color:#f87171;"></i> Linked Individuals Emergency Feed</h2>
+        <p class="card-subtitle">Recent emergency events from authorized profiles</p>
+      </div>
+    </div>
+    {% for ev in caregiver_alerts %}
+      <div class="list-item">
+        <div>
+          <div style="font-weight:600;">{{ ev.user.get_full_name|default:ev.user.username }} — {{ ev.title }}</div>
+          <div style="font-size:12px;color:var(--text-secondary);">{{ ev.description|truncatechars:95 }}</div>
+          <div style="font-size:11px;color:var(--text-muted);" class="mono">{{ ev.triggered_at|date:"Y-m-d H:i" }}</div>
+        </div>
+        <span class="badge {% if ev.status == 'active' %}badge-critical{% elif ev.status == 'acknowledged' %}badge-warning{% else %}badge-normal{% endif %}">
+          {{ ev.get_status_display }}
+        </span>
+      </div>
+    {% empty %}
+      <p style="color:var(--text-muted);font-size:13px;">No emergency alerts across linked individuals.</p>
+    {% endfor %}
+  </div>
+
+  <div style="display:grid;gap:16px;">
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title"><i data-lucide="user-plus" style="color:var(--accent-cyan);"></i> Link Individual to Monitor</h2>
+      </div>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="link_patient">
+        <div class="form-group">
+          <label class="form-label">Individual’s Username</label>
+          <input type="text" name="patient_username" class="form-control" placeholder="e.g. arjun or ramesh" required>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label">Relationship</label>
+            <input type="text" name="relationship_label" class="form-control" value="Family Caregiver">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Access Level</label>
+            <select name="access_level" class="form-control">
+              <option value="full">Full Health &amp; Alerts</option>
+              <option value="vitals_only">Vitals &amp; Reports</option>
+              <option value="alerts_only">Alerts Only</option>
+            </select>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Link Individual</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title"><i data-lucide="shield-check" style="color:var(--accent-teal);"></i> Caregivers Watching My Profile</h2>
+      </div>
+      {% for rel in my_caregivers %}
+        <div class="list-item">
+          <div>
+            <div style="font-weight:600;">{{ rel.caregiver.get_full_name|default:rel.caregiver.username }}</div>
+            <div style="font-size:12px;color:var(--text-secondary);">{{ rel.relationship_label }} &bull; {{ rel.get_access_level_display }}</div>
+          </div>
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="revoke_caregiver">
+            <input type="hidden" name="relationship_id" value="{{ rel.id }}">
+            <button type="submit" class="btn btn-sm btn-danger">Revoke</button>
+          </form>
+        </div>
+      {% empty %}
+        <p style="color:var(--text-muted);font-size:12.5px;margin:0;">No caregivers currently linked to your personal account.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,35 @@
+<div id="global-emergency-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+  <div class="modal-card">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+      <span id="em-modal-mode" class="badge badge-critical">SIMULATED PROTOTYPE EVENT</span>
+      <button type="button" class="btn btn-sm btn-secondary" onclick="window.HeaLU.closeEmergencyModal(true)">Close</button>
+    </div>
+
+    <div style="display:flex;align-items:flex-start;gap:12px;margin-bottom:14px;">
+      <div style="width:42px;height:42px;border-radius:12px;background:rgba(239,68,68,0.2);color:#f87171;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <i data-lucide="siren"></i>
+      </div>
+      <div>
+        <h3 id="em-modal-title" style="margin:0 0 4px;font-size:17px;color:#fecaca;">Emergency Alert Triggered</h3>
+        <p id="em-modal-desc" style="margin:0;font-size:13px;color:var(--text-secondary);"></p>
+      </div>
+    </div>
+
+    <div class="card" style="padding:10px 12px;margin-bottom:12px;background:rgba(239,68,68,0.08);border-color:rgba(239,68,68,0.28);">
+      <div style="font-size:11px;text-transform:uppercase;color:#fca5a5;font-weight:700;">Vitals Snapshot at Event</div>
+      <div id="em-modal-vitals" class="mono" style="font-size:13px;margin-top:4px;color:var(--text-primary);"></div>
+    </div>
+
+    <div style="margin-bottom:12px;">
+      <div style="font-size:12px;font-weight:700;color:var(--text-secondary);margin-bottom:6px;">Emergency Contacts Alerted:</div>
+      <ul id="em-modal-contacts" style="margin:0;padding-left:18px;font-size:12.5px;color:var(--text-primary);"></ul>
+    </div>
+
+    <div id="em-modal-caregivers" style="font-size:12.5px;color:#5eead4;margin-bottom:16px;"></div>
+
+    <div style="display:flex;justify-content:flex-end;gap:10px;">
+      <a href="{% url 'alerts:emergency' %}" class="btn btn-secondary">Open Alert History</a>
+      <button type="button" class="btn btn-primary" onclick="window.HeaLU.closeEmergencyModal(true)">Acknowledge &amp; Refresh</button>
+    </div>
+  </div>
+</div>

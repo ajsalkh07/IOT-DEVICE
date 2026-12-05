@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="navy">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}HeaLU — Stay Connected. Stay Protected.{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  {% load static %}
+  <link rel="stylesheet" href="{% static 'css/healu.css' %}">
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+</head>
+<body>
+  <div class="auth-page">
+    <div class="auth-shell">
+      <div class="auth-showcase">
+        <div>
+          <div style="display:flex;align-items:center;gap:12px;margin-bottom:26px;">
+            <div class="brand-mark"><i data-lucide="heart-pulse"></i></div>
+            <div>
+              <div class="brand-title" style="font-size:20px;">HeaLU</div>
+              <div class="brand-tagline">Stay Connected. Stay Protected.</div>
+            </div>
+          </div>
+          <h1 style="font-size:26px;line-height:1.25;margin:0 0 12px;">IoT-Powered Smart Health Monitoring</h1>
+          <p style="color:var(--text-secondary);font-size:13.5px;margin:0 0 22px;">
+            Continuous sensor telemetry, real-time abnormality & fall detection, AI wellness summaries, and instant caregiver visibility in one unified platform.
+          </p>
+        </div>
+
+        <div style="display:grid;gap:10px;">
+          <div class="card" style="padding:12px 14px;">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <i data-lucide="activity" style="color:var(--accent-cyan);width:18px;height:18px;"></i>
+              <div>
+                <div style="font-weight:600;font-size:13px;">Real-Time Biometric Telemetry</div>
+                <div style="font-size:12px;color:var(--text-secondary);">Heart rate, SpO2, body temperature, BP & IMU fall tracking</div>
+              </div>
+            </div>
+          </div>
+          <div class="card" style="padding:12px 14px;">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <i data-lucide="shield-alert" style="color:var(--accent-teal);width:18px;height:18px;"></i>
+              <div>
+                <div style="font-weight:600;font-size:13px;">Automated Caregiver Dispatch</div>
+                <div style="font-size:12px;color:var(--text-secondary);">Role-based family access with instant emergency & SOS alerts</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="auth-form-panel">
+        {% if messages %}
+          <div class="flash-stack">
+            {% for msg in messages %}
+              <div class="flash-msg {{ msg.tags }}"><span>{{ msg }}</span></div>
+            {% endfor %}
+          </div>
+        {% endif %}
+        {% block auth_content %}{% endblock %}
+      </div>
+    </div>
+  </div>
+  <script>
+    if (window.lucide) window.lucide.createIcons();
+  </script>
+</body>
+</html>
